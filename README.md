@@ -10,20 +10,20 @@ own module and can be worked on (and tested) independently.
 
 ## Status at a glance
 
-| Spec item | Status |
-|---|---|
-| 1. Open existing video file | **Done** - `Application::openVideoFile`, File > Open video... |
-| 2. Record button, minimize, stop, keep/discard | **Done** on Windows; capture backend stubbed on Linux/macOS (see below) |
-| 3. Trim / split / move in-out / reorder clips | **Done** - `timeline/`, `ui/TimelinePanel` |
-| 4. Per-clip speed | **Done** - `Clip::setSpeed`, timeline speed slider |
-| 5. Canvas resolution via drag-crop in preview | **Done** - `ui/PreviewPanel` canvas-crop handles, `CanvasSettings::region` |
-| 6. Move/zoom clips | **Done** - `ui/PreviewPanel` clip-transform mode, `Transform::panX/panY/zoom` |
-| 7. Preview accurate on timing, lower-res OK | **Done** - `media/FrameCompositor.cpp` is shared by preview and export |
-| 8. Export to WebP/GIF/MP4/MOV/MKV/WebM | **Done**, with caveats on GIF/WebP quality (see below) |
-| 9. Resolution/FPS/quality controls | **Done** - `ui/ExportDialog` |
-| 10. 4 save modes | **Done** - `app/SaveManager` |
-| 11. Configurable recording folder, asked on first run | **Done** - `app/Settings` |
-| 12. Black-sweep effect toggle | **Done** for preview + the general approach for export; the exact `geq` export expression is a rough edge (see below) |
+| Spec item                                             | Status                                                                                                                |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 1. Open existing video file                           | **Done** - `Application::openVideoFile`, File > Open video...                                                         |
+| 2. Record button, minimize, stop, keep/discard        | **Done** on Windows; capture backend stubbed on Linux/macOS (see below)                                               |
+| 3. Trim / split / move in-out / reorder clips         | **Done** - `timeline/`, `ui/TimelinePanel`                                                                            |
+| 4. Per-clip speed                                     | **Done** - `Clip::setSpeed`, timeline speed slider                                                                    |
+| 5. Canvas resolution via drag-crop in preview         | **Done** - `ui/PreviewPanel` canvas-crop handles, `CanvasSettings::region`                                            |
+| 6. Move/zoom clips                                    | **Done** - `ui/PreviewPanel` clip-transform mode, `Transform::panX/panY/zoom`                                         |
+| 7. Preview accurate on timing, lower-res OK           | **Done** - `media/FrameCompositor.cpp` is shared by preview and export                                                |
+| 8. Export to WebP/GIF/MP4/MOV/MKV/WebM                | **Done**, with caveats on GIF/WebP quality (see below)                                                                |
+| 9. Resolution/FPS/quality controls                    | **Done** - `ui/ExportDialog`                                                                                          |
+| 10. 4 save modes                                      | **Done** - `app/SaveManager`                                                                                          |
+| 11. Configurable recording folder, asked on first run | **Done** - `app/Settings`                                                                                             |
+| 12. Black-sweep effect toggle                         | **Done** for preview + the general approach for export; the exact `geq` export expression is a rough edge (see below) |
 
 ## Building
 
@@ -76,7 +76,7 @@ allowing lower resolution. `media/FrameCompositor.cpp` is the single
 function that resolves timeline → source timestamp → decoded frame →
 transform → canvas crop → black-sweep overlay. `PreviewPlayer` calls it at
 a capped decode width (960px) and a fixed preview buffer size;
-`Exporter` calls the *exact same function* at full export resolution with
+`Exporter` calls the _exact same function_ at full export resolution with
 unlimited decode width. Preview and export can't disagree about timing or
 ordering because they're not two implementations - they're one.
 
@@ -147,6 +147,37 @@ still needs real work:
    `h264_videotoolbox`, etc. - `pickEncoder` in `Exporter.cpp` is the one
    place that would need alternatives tried first).
 
-## License
+## Building
 
-Not specified yet - add one before distributing.
+### MSYS2
+
+Download and run the installer from [msys2.org](https://www.msys2.org/).
+
+Then, open the "MSYS2 MinGW64" shell specifically (not the plain "MSYS2" shell — that one is for build tooling, not for compiling with the MinGW toolchain)
+
+### Update and install the toolchain + dependencies
+
+```bash
+pacman -Syu   # may ask you to close and reopen the shell, then run again
+pacman -S --needed \
+  mingw-w64-x86_64-toolchain \
+  mingw-w64-x86_64-cmake \
+  mingw-w64-x86_64-ninja \
+  mingw-w64-x86_64-ffmpeg \
+  mingw-w64-x86_64-pkg-config \
+  git
+```
+
+### Configure and build
+
+```bash
+cd /c/path/to/videoeditor   # MSYS2 maps C:\ to /c/
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+```
+
+### Run
+
+```
+./build/bin/VideoEditor.exe
+```
