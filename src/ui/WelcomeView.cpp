@@ -7,7 +7,8 @@ namespace ve {
 
 namespace {
 
-void onOpenVideoChosen(void *userdata, const char *const *filelist, int) {
+void onOpenVideoChosen(void *userdata, const char *const *filelist,
+                       int) {
   auto *app = static_cast<Application *>(userdata);
   if (filelist && filelist[0])
     app->openVideoFile(filelist[0]);
@@ -15,7 +16,8 @@ void onOpenVideoChosen(void *userdata, const char *const *filelist, int) {
 
 void centeredText(float availWidth, const char *text) {
   float w = ImGui::CalcTextSize(text).x;
-  ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (availWidth - w) * 0.5f);
+  ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
+                       (availWidth - w) * 0.5f);
   ImGui::TextUnformatted(text);
 }
 
@@ -25,12 +27,14 @@ void WelcomeView::draw(Application &app) {
   ImVec2 avail = ImGui::GetContentRegionAvail();
   ImGui::Dummy(ImVec2(0, avail.y * 0.28f));
 
-  // A simple drawn mark stands in for a real icon/emoji glyph, since the
-  // default ImGui font has no icon/emoji coverage - swapping in an icon
-  // font (e.g. a small custom glyph range) would be the real fix.
-  ImVec2 iconCenter = {ImGui::GetWindowPos().x + ImGui::GetCursorPosX() +
-                           avail.x * 0.5f,
-                       ImGui::GetWindowPos().y + ImGui::GetCursorPosY() + 28.f};
+  // A simple drawn mark stands in for a real icon/emoji glyph, since
+  // the default ImGui font has no icon/emoji coverage - swapping in
+  // an icon font (e.g. a small custom glyph range) would be the real
+  // fix.
+  ImVec2 iconCenter = {ImGui::GetWindowPos().x +
+                           ImGui::GetCursorPosX() + avail.x * 0.5f,
+                       ImGui::GetWindowPos().y +
+                           ImGui::GetCursorPosY() + 28.f};
   ImDrawList *dl = ImGui::GetWindowDrawList();
   dl->AddRectFilled({iconCenter.x - 26, iconCenter.y - 26},
                     {iconCenter.x + 26, iconCenter.y + 26},
@@ -46,8 +50,8 @@ void WelcomeView::draw(Application &app) {
   ImGui::SetWindowFontScale(1.0f);
 
   ImGui::Dummy(ImVec2(0, 6));
-  ImGui::PushStyleColor(ImGuiCol_Text,
-                        ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+  ImGui::PushStyleColor(
+      ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
   centeredText(avail.x, "Drag & Drop Video Here");
   ImGui::PopStyleColor();
 
@@ -55,11 +59,12 @@ void WelcomeView::draw(Application &app) {
 
   const float buttonW = 140.f, spacing = 12.f;
   float rowW = buttonW * 2 + spacing;
-  ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail.x - rowW) * 0.5f);
+  ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
+                       (avail.x - rowW) * 0.5f);
 
   if (ImGui::Button("Open file", ImVec2(buttonW, 0))) {
-    SDL_ShowOpenFileDialog(onOpenVideoChosen, &app, app.window(), nullptr, 0,
-                           nullptr, false);
+    SDL_ShowOpenFileDialog(onOpenVideoChosen, &app, app.window(),
+                           nullptr, 0, nullptr, false);
   }
   ImGui::SameLine(0, spacing);
   if (ImGui::Button("Record screen", ImVec2(buttonW, 0))) {
@@ -77,10 +82,12 @@ void WelcomeView::draw(Application &app) {
 
   if (!app.recorder().canRecord()) {
     ImGui::Dummy(ImVec2(0, 8));
-    ImGui::PushStyleColor(ImGuiCol_Text,
-                          ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
-    centeredText(avail.x,
-                 "Screen recording isn't available on this OS build yet.");
+    ImGui::PushStyleColor(
+        ImGuiCol_Text,
+        ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+    centeredText(
+        avail.x,
+        "Screen recording isn't available on this OS build yet.");
     ImGui::PopStyleColor();
   }
 }

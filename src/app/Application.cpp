@@ -24,9 +24,9 @@ bool Application::init() {
   if (!SDL_Init(SDL_INIT_VIDEO))
     return false;
 
-  window_ =
-      SDL_CreateWindow("GiffyPlus", 1440, 900,
-                       SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+  window_ = SDL_CreateWindow("GiffyPlus", 1440, 900,
+                             SDL_WINDOW_RESIZABLE |
+                                 SDL_WINDOW_HIGH_PIXEL_DENSITY);
   if (!window_)
     return false;
 
@@ -102,7 +102,8 @@ int Application::run() {
       processEvent(e);
 
     auto now = std::chrono::steady_clock::now();
-    double dt = std::chrono::duration<double>(now - lastFrameTime_).count();
+    double dt =
+        std::chrono::duration<double>(now - lastFrameTime_).count();
     lastFrameTime_ = now;
     advancePlayback(dt);
 
@@ -116,7 +117,8 @@ int Application::run() {
     ImGui::Render();
     SDL_SetRenderDrawColor(renderer_, 25, 25, 28, 255);
     SDL_RenderClear(renderer_);
-    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer_);
+    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(),
+                                          renderer_);
     SDL_RenderPresent(renderer_);
   }
   return 0;
@@ -131,9 +133,9 @@ void Application::updatePreviewTexture() {
       previewTexH_ != frame.height) {
     if (previewTexture_)
       SDL_DestroyTexture(previewTexture_);
-    previewTexture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32,
-                                        SDL_TEXTUREACCESS_STREAMING,
-                                        frame.width, frame.height);
+    previewTexture_ = SDL_CreateTexture(
+        renderer_, SDL_PIXELFORMAT_RGBA32,
+        SDL_TEXTUREACCESS_STREAMING, frame.width, frame.height);
     previewTexW_ = frame.width;
     previewTexH_ = frame.height;
   }
@@ -198,14 +200,15 @@ void Application::discardPendingRecording() {
   ui_.pendingRecordingPath.reset();
 }
 
-void Application::beginExport(SaveMode mode,
-                              const std::optional<std::string> &explicitPath) {
+void Application::beginExport(
+    SaveMode mode, const std::optional<std::string> &explicitPath) {
   if (exportJob_.running.load())
     return;
   if (exportJob_.thread.joinable())
     exportJob_.thread.join();
 
-  auto resolved = SaveManager::resolvePath(project_, mode, explicitPath);
+  auto resolved =
+      SaveManager::resolvePath(project_, mode, explicitPath);
   if (!resolved) {
     std::lock_guard<std::mutex> lock(exportJob_.errorMutex);
     exportJob_.errorMessage =
@@ -239,13 +242,16 @@ void Application::beginExport(SaveMode mode,
   });
 }
 
-void Application::cancelExport() { exportJob_.cancelRequested = true; }
+void Application::cancelExport() {
+  exportJob_.cancelRequested = true;
+}
 
 void Application::pushUndoSnapshot() {
   constexpr size_t kMaxUndoDepth = 50;
   if (undoStack_.size() >= kMaxUndoDepth)
     undoStack_.erase(undoStack_.begin());
-  undoStack_.push_back(UndoSnapshot{project_.timeline(), project_.canvas()});
+  undoStack_.push_back(
+      UndoSnapshot{project_.timeline(), project_.canvas()});
 }
 
 void Application::undo() {
