@@ -1,4 +1,4 @@
-# Video Editor
+# GiffyPlus
 
 A lightweight desktop app combining a screen recorder with a non-destructive
 video editor, built on FFmpeg (libavformat/libavcodec/libavfilter/libswscale),
