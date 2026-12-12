@@ -7,8 +7,9 @@
 namespace ve {
 
 namespace {
-constexpr float kPixelsPerSecondDefault = 80.f;
-constexpr float kTrackHeight = 64.f;
+
+constexpr float kRulerHeight = 20.f;
+constexpr float kTrackHeight = 56.f;
 constexpr float kTrimHandleWidth = 8.f;
 
 std::string formatTime(double sec) {
@@ -18,54 +19,110 @@ std::string formatTime(double sec) {
     std::snprintf(buf, sizeof(buf), "%d:%05.2f", m, s);
     return buf;
 }
-}
 
-void TimelinePanel::draw(Application& app) {
-    ImGui::Begin("Timeline");
-
+void drawToolbar(Application& app) {
     Timeline& timeline = app.project().timeline();
     UiState& ui = app.ui();
+    auto& clips = timeline.clips();
+    bool hasSel = ui.selectedClipIndex >= 0 && ui.selectedClipIndex < static_cast<int>(clips.size());
 
-    double total = timeline.totalDurationSec();
-    ImGui::Text("Total: %s", formatTime(total).c_str());
+    if (ImGui::Button(ui.isPlaying ? "Pause" : "Play")) ui.isPlaying = !ui.isPlaying;
     ImGui::SameLine();
-    if (ImGui::Button("Split at playhead")) {
+
+    if (ImGui::Button("Split")) {
+        app.pushUndoSnapshot();
         timeline.splitAt(ui.playheadSec);
     }
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(120);
-    float playheadF = static_cast<float>(ui.playheadSec);
-    if (ImGui::SliderFloat("Playhead", &playheadF, 0.f, static_cast<float>(std::max(0.01, total)))) {
-        ui.playheadSec = playheadF;
+
+    if (!hasSel) ImGui::BeginDisabled();
+    if (ImGui::Button("Delete clip")) {
+        app.pushUndoSnapshot();
+        timeline.removeClip(ui.selectedClipIndex);
+        ui.selectedClipIndex = -1;
     }
+    if (!hasSel) ImGui::EndDisabled();
+    ImGui::SameLine();
 
-    ImGui::Separator();
+    if (!app.canUndo()) ImGui::BeginDisabled();
+    if (ImGui::Button("Undo")) app.undo();
+    if (!app.canUndo()) ImGui::EndDisabled();
+    ImGui::SameLine();
 
-    float pxPerSec = kPixelsPerSecondDefault;
-    ImGui::BeginChild("clips_scroll", ImVec2(0, kTrackHeight + 24), false, ImGuiWindowFlags_HorizontalScrollbar);
+    bool cropMode = ui.dragMode == PreviewDragMode::CanvasCrop;
+    if (cropMode) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
+    if (ImGui::Button("Crop")) ui.dragMode = cropMode ? PreviewDragMode::ClipTransform : PreviewDragMode::CanvasCrop;
+    if (cropMode) ImGui::PopStyleColor();
+    ImGui::SameLine();
+
+    if (ImGui::Button("Reset crop")) {
+        app.pushUndoSnapshot();
+        app.project().canvas().region = NormRect{ 0.f, 0.f, 1.f, 1.f };
+    }
+    ImGui::SameLine();
+
+    if (ImGui::Button("Zoom -")) ui.timelinePxPerSecond = std::max(10.f, ui.timelinePxPerSecond / 1.25f);
+    ImGui::SameLine();
+    if (ImGui::Button("Zoom +")) ui.timelinePxPerSecond = std::min(2000.f, ui.timelinePxPerSecond * 1.25f);
+    ImGui::SameLine();
+    if (ImGui::Button("Fit")) {
+        double total = timeline.totalDurationSec();
+        float availW = ImGui::GetContentRegionAvail().x + 400.f; // rough estimate, good enough to "fit"
+        if (total > 0.01) ui.timelinePxPerSecond = std::clamp(static_cast<float>(availW / total), 10.f, 2000.f);
+    }
+    ImGui::SameLine();
+
+    ImGui::TextUnformatted("Speed:");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(140);
+    float speed = hasSel ? static_cast<float>(clips[ui.selectedClipIndex].speed()) : 1.0f;
+    if (!hasSel) ImGui::BeginDisabled();
+    bool changed = ImGui::SliderFloat("##speed", &speed, 0.1f, 8.0f, "%.2fx");
+    if (ImGui::IsItemActivated() && hasSel) app.pushUndoSnapshot();
+    if (changed && hasSel) clips[ui.selectedClipIndex].setSpeed(speed);
+    if (!hasSel) ImGui::EndDisabled();
+}
+
+void drawRulerAndStrip(Application& app) {
+    Timeline& timeline = app.project().timeline();
+    UiState& ui = app.ui();
+    auto& clips = timeline.clips();
+    double total = timeline.totalDurationSec();
+    float pxPerSec = ui.timelinePxPerSecond;
+
+    ImGui::BeginChild("##timeline_scroll", ImVec2(0, kRulerHeight + kTrackHeight + 10),
+                       false, ImGuiWindowFlags_HorizontalScrollbar);
 
     ImVec2 origin = ImGui::GetCursorScreenPos();
     ImDrawList* dl = ImGui::GetWindowDrawList();
 
+    // Adaptive label spacing so labels don't crowd together when zoomed out.
+    double secondsPerLabel = 1.0;
+    while (secondsPerLabel * pxPerSec < 60.0) secondsPerLabel *= 2.0;
+    for (double t = 0; t <= total + 0.001; t += secondsPerLabel) {
+        float x = origin.x + static_cast<float>(t) * pxPerSec;
+        dl->AddLine({ x, origin.y + kRulerHeight - 6 }, { x, origin.y + kRulerHeight }, IM_COL32(255, 255, 255, 90));
+        char buf[16];
+        std::snprintf(buf, sizeof(buf), "%gs", t);
+        dl->AddText({ x + 3, origin.y }, IM_COL32(255, 255, 255, 150), buf);
+    }
+
+    float trackY = origin.y + kRulerHeight;
     float x = origin.x;
-    auto& clips = timeline.clips();
     for (int i = 0; i < static_cast<int>(clips.size()); ++i) {
         Clip& clip = clips[i];
         float w = std::max(24.0, clip.timelineDurationSec() * pxPerSec);
 
         ImGui::PushID(i);
-        ImGui::SetCursorScreenPos({ x, origin.y });
+        ImGui::SetCursorScreenPos({ x, trackY });
 
         bool selected = (ui.selectedClipIndex == i);
-        ImVec4 col = selected ? ImVec4(0.30f, 0.45f, 0.75f, 1.0f) : ImVec4(0.25f, 0.25f, 0.28f, 1.0f);
+        ImVec4 col = selected ? ImVec4(0.28f, 0.44f, 0.78f, 1.0f) : ImVec4(0.17f, 0.17f, 0.20f, 1.0f);
         ImGui::PushStyleColor(ImGuiCol_Button, col);
         ImGui::Button(clip.displayName().c_str(), { w, kTrackHeight });
         ImGui::PopStyleColor();
-
         if (ImGui::IsItemClicked()) ui.selectedClipIndex = i;
 
-        // Drag-and-drop reorder: each clip block is both a drag source and
-        // a drop target keyed by its current index.
         if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
             ImGui::SetDragDropPayload("VE_CLIP_INDEX", &i, sizeof(int));
             ImGui::Text("Move %s", clip.displayName().c_str());
@@ -74,62 +131,65 @@ void TimelinePanel::draw(Application& app) {
         if (ImGui::BeginDragDropTarget()) {
             if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("VE_CLIP_INDEX")) {
                 int fromIndex = *static_cast<const int*>(payload->Data);
+                app.pushUndoSnapshot();
                 timeline.reorder(fromIndex, i);
                 ui.selectedClipIndex = i;
             }
             ImGui::EndDragDropTarget();
         }
 
-        // Trim handles on the left/right edges.
-        ImGui::SetCursorScreenPos({ x, origin.y });
+        ImGui::SetCursorScreenPos({ x, trackY });
         ImGui::InvisibleButton("trimL", { kTrimHandleWidth, kTrackHeight });
+        if (ImGui::IsItemActivated()) app.pushUndoSnapshot();
         if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
             double deltaSec = ImGui::GetIO().MouseDelta.x / pxPerSec * clip.speed();
             clip.moveStart(deltaSec);
         }
         if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
 
-        ImGui::SetCursorScreenPos({ x + w - kTrimHandleWidth, origin.y });
+        ImGui::SetCursorScreenPos({ x + w - kTrimHandleWidth, trackY });
         ImGui::InvisibleButton("trimR", { kTrimHandleWidth, kTrackHeight });
+        if (ImGui::IsItemActivated()) app.pushUndoSnapshot();
         if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
             double deltaSec = ImGui::GetIO().MouseDelta.x / pxPerSec * clip.speed();
             clip.moveEnd(deltaSec);
         }
         if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
 
-        dl->AddRectFilled({ x, origin.y }, { x + kTrimHandleWidth, origin.y + kTrackHeight }, IM_COL32(255,255,255,60));
-        dl->AddRectFilled({ x + w - kTrimHandleWidth, origin.y }, { x + w, origin.y + kTrackHeight }, IM_COL32(255,255,255,60));
+        dl->AddRectFilled({ x, trackY }, { x + kTrimHandleWidth, trackY + kTrackHeight }, IM_COL32(255, 255, 255, 50));
+        dl->AddRectFilled({ x + w - kTrimHandleWidth, trackY }, { x + w, trackY + kTrackHeight }, IM_COL32(255, 255, 255, 50));
 
         ImGui::PopID();
         x += w + 4.f;
     }
 
-    // Playhead line.
+    float contentEndX = x;
     float playheadX = origin.x + static_cast<float>(ui.playheadSec) * pxPerSec;
-    dl->AddLine({ playheadX, origin.y }, { playheadX, origin.y + kTrackHeight }, IM_COL32(255, 60, 60, 255), 2.0f);
+    dl->AddLine({ playheadX, origin.y }, { playheadX, origin.y + kRulerHeight + kTrackHeight }, IM_COL32(235, 70, 70, 255), 2.0f);
 
-    ImGui::EndChild();
-
-    ImGui::Separator();
-    if (ui.selectedClipIndex >= 0 && ui.selectedClipIndex < static_cast<int>(clips.size())) {
-        Clip& clip = clips[ui.selectedClipIndex];
-        ImGui::Text("Selected: %s", clip.displayName().c_str());
-
-        float speed = static_cast<float>(clip.speed());
-        ImGui::SetNextItemWidth(160);
-        if (ImGui::SliderFloat("Speed", &speed, 0.1f, 8.0f, "%.2fx")) {
-            clip.setSpeed(speed);
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Remove clip")) {
-            timeline.removeClip(ui.selectedClipIndex);
-            ui.selectedClipIndex = -1;
-        }
-    } else {
-        ImGui::TextDisabled("No clip selected.");
+    // Scrub by dragging the ruler row (the "top strip").
+    ImGui::SetCursorScreenPos(origin);
+    float scrubWidth = std::max(contentEndX - origin.x, ImGui::GetContentRegionAvail().x);
+    ImGui::InvisibleButton("##ruler_scrub", { scrubWidth, kRulerHeight });
+    if (ImGui::IsItemActive() && (ImGui::IsMouseDragging(ImGuiMouseButton_Left) || ImGui::IsItemClicked())) {
+        float mx = ImGui::GetIO().MousePos.x - origin.x;
+        ui.playheadSec = std::clamp(static_cast<double>(mx / pxPerSec), 0.0, total);
+        ui.isPlaying = false;
     }
 
-    ImGui::End();
+    ImGui::EndChild();
+}
+
+} // namespace
+
+void TimelinePanel::draw(Application& app) {
+    drawToolbar(app);
+    ImGui::Separator();
+    drawRulerAndStrip(app);
+
+    ImGui::TextDisabled(
+        "Drag the top strip to scrub \xC2\xB7 drag a clip to reorder \xC2\xB7 drag clip edges to trim \xC2\xB7 "
+        "Split cuts at the playhead \xC2\xB7 total %s", formatTime(app.project().timeline().totalDurationSec()).c_str());
 }
 
 } // namespace ve

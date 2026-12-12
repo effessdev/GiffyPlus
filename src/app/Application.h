@@ -8,6 +8,8 @@
 #include <thread>
 #include <atomic>
 #include <mutex>
+#include <vector>
+#include <chrono>
 
 namespace ve {
 
@@ -20,11 +22,12 @@ struct UiState {
     double playheadSec = 0.0;
     bool isPlaying = false;
     int selectedClipIndex = -1;
-    PreviewDragMode dragMode = PreviewDragMode::CanvasCrop;
+    PreviewDragMode dragMode = PreviewDragMode::ClipTransform;
 
-    bool showExportDialog = false;
-    bool showSettingsDialog = false;
     bool showFirstRunPrompt = false;
+    bool exportPanelCollapsed = false;
+    float timelinePxPerSecond = 80.f;
+    bool captureCursor = true;
 
     std::optional<std::string> pendingRecordingPath; // awaiting keep/discard
 };
@@ -39,11 +42,22 @@ struct ExportJobState {
     std::mutex errorMutex;
 };
 
+// A snapshot of everything a timeline-editing action can change, pushed
+// before the action happens so Undo can restore it. Deliberately leaves
+// out ExportSettings/EffectSettings - those aren't "edits" the way
+// trim/split/reorder/speed/crop/pan/zoom are, and the reference UI's
+// Undo button lives in the editing toolbar, not the export panel.
+struct UndoSnapshot {
+    Timeline timeline;
+    CanvasSettings canvas;
+};
+
 // Owns the SDL/ImGui lifecycle and the editor's live state: the Project,
 // the preview renderer, the screen recorder, and any export currently in
 // flight. UIManager draws from and mutates this each frame; Application
 // itself only does platform plumbing (window, renderer, event loop) and
-// the non-UI actions (open file, start/stop recording, kick off export).
+// the non-UI actions (open file, start/stop recording, kick off export,
+// undo, discard).
 class Application {
 public:
     Application();
@@ -64,6 +78,21 @@ public:
     void beginExport(SaveMode mode, const std::optional<std::string>& explicitPath);
     void cancelExport();
 
+    // Single-level-deep undo stack (up to 50 entries) over Timeline +
+    // CanvasSettings. Call pushUndoSnapshot() right before a mutating
+    // edit begins (on drag/button activation, not every frame of a drag).
+    void pushUndoSnapshot();
+    bool canUndo() const { return !undoStack_.empty(); }
+    void undo();
+
+    // Clears the whole project back to an empty, unsaved state.
+    void discardAndStartOver();
+
+    // Opens the OS file manager at the folder containing the originally
+    // opened/recorded source file, via SDL_OpenURL (platform-dependent,
+    // best-effort).
+    void openSourceFolder();
+
     Project& project() { return project_; }
     UiState& ui() { return ui_; }
     ScreenRecorder& recorder() { return recorder_; }
@@ -77,6 +106,7 @@ private:
     void shutdown();
     void updatePreviewTexture();
     void processEvent(const SDL_Event& e);
+    void advancePlayback(double dtSec);
 
     SDL_Window* window_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
@@ -88,6 +118,8 @@ private:
     ScreenRecorder recorder_;
     UiState ui_;
     ExportJobState exportJob_;
+    std::vector<UndoSnapshot> undoStack_;
+    std::chrono::steady_clock::time_point lastFrameTime_{};
 
     bool running_ = false;
     bool wasMinimizedForRecording_ = false;

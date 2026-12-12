@@ -22,6 +22,11 @@ public:
     virtual bool start() = 0;
     virtual void stop() = 0;
 
+    // Whether the next start()/grabFrame() should draw the system cursor
+    // into the captured frame. Default no-op for backends that don't
+    // support it yet; call before start().
+    virtual void setCaptureCursor(bool enabled) { (void)enabled; }
+
     // Blocking-ish single grab of the current screen contents. Returns
     // false if a frame isn't ready / capture isn't running.
     virtual bool grabFrame(std::vector<uint8_t>& outRgba, int& outWidth, int& outHeight) = 0;

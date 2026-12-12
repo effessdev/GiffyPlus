@@ -19,6 +19,7 @@ public:
     bool start() override;
     void stop() override;
     bool grabFrame(std::vector<uint8_t>& outRgba, int& outWidth, int& outHeight) override;
+    void setCaptureCursor(bool enabled) override { captureCursor_ = enabled; }
 
 private:
     void* screenDC_ = nullptr; // HDC
@@ -28,6 +29,7 @@ private:
     int width_ = 0;
     int height_ = 0;
     bool running_ = false;
+    bool captureCursor_ = true;
 };
 
 } // namespace ve

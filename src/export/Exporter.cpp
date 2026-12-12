@@ -98,6 +98,21 @@ void applyQualityOptions(AVDictionary** opts, ExportFormat f, int quality) {
     }
 }
 
+// FFmpeg removed the public AVCodec::pix_fmts field in favor of this
+// query function (introduced as its replacement a release or two earlier,
+// so any FFmpeg new enough to have dropped the field also has this). If a
+// codec genuinely reports nothing (shouldn't normally happen), we fall
+// back to `fallback`.
+AVPixelFormat pickPixFmt(const AVCodec* codec, AVPixelFormat fallback) {
+    const void* configs = nullptr;
+    int numConfigs = 0;
+    if (avcodec_get_supported_config(nullptr, codec, AV_CODEC_CONFIG_PIX_FORMAT, 0,
+                                      &configs, &numConfigs) == 0 && configs && numConfigs > 0) {
+        return static_cast<const AVPixelFormat*>(configs)[0];
+    }
+    return fallback;
+}
+
 } // namespace
 
 ExportResult Exporter::run(Project& project, const std::string& outputPath,
@@ -141,7 +156,7 @@ ExportResult Exporter::run(Project& project, const std::string& outputPath,
     int fpsNum = static_cast<int>(std::lround(fps * 1000));
     ctx.enc->time_base = AVRational{1000, fpsNum};
     ctx.enc->framerate = AVRational{fpsNum, 1000};
-    ctx.enc->pix_fmt = codec->pix_fmts ? codec->pix_fmts[0] : AV_PIX_FMT_YUV420P;
+    ctx.enc->pix_fmt = pickPixFmt(codec, AV_PIX_FMT_YUV420P);
     ctx.enc->gop_size = static_cast<int>(std::lround(fps * 2));
 
     if (settings.format == ExportFormat::Gif || settings.format == ExportFormat::WebP) {

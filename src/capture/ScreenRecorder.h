@@ -22,6 +22,8 @@ public:
 
     bool canRecord() const { return capture_ && capture_->isAvailable(); }
 
+    void setCaptureCursor(bool enabled) { if (capture_) capture_->setCaptureCursor(enabled); }
+
     // Starts capturing in the background at `fps`. The caller (UI) is
     // responsible for actually minimizing the window right after this
     // returns true.

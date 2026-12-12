@@ -2,15 +2,22 @@
 #include "ui/PreviewPanel.h"
 #include "ui/TimelinePanel.h"
 #include "ui/ExportDialog.h"
+#include "ui/WelcomeView.h"
 #include "app/Application.h"
 #include "app/Settings.h"
 
 #include <imgui.h>
 #include <SDL3/SDL_dialog.h>
+#include <algorithm>
 
 namespace ve {
 
 namespace {
+
+constexpr float kExportPanelWidthExpanded = 300.f;
+constexpr float kExportPanelWidthCollapsed = 34.f;
+constexpr float kBottomHeight = 230.f;
+constexpr float kGutter = 10.f;
 
 void onOpenVideoChosen(void* userdata, const char* const* filelist, int) {
     auto* app = static_cast<Application*>(userdata);
@@ -25,19 +32,18 @@ void onFirstRunFolderChosen(void* userdata, const char* const* filelist, int) {
     }
 }
 
-void onChangeFolderChosen(void* userdata, const char* const* filelist, int) {
+void onChangeFolderChosen(void*, const char* const* filelist, int) {
     if (filelist && filelist[0]) Settings::instance().setRecordingFolder(filelist[0]);
-    (void)userdata;
 }
 
 void drawMenuBar(Application& app) {
-    if (!ImGui::BeginMainMenuBar()) return;
+    if (!ImGui::BeginMenuBar()) return;
 
     if (ImGui::BeginMenu("File")) {
         if (ImGui::MenuItem("Open video...")) {
             SDL_ShowOpenFileDialog(onOpenVideoChosen, &app, app.window(), nullptr, 0, nullptr, false);
         }
-        if (ImGui::MenuItem("Export...")) app.ui().showExportDialog = true;
+        if (ImGui::MenuItem("Export...")) app.ui().exportPanelCollapsed = false;
         ImGui::EndMenu();
     }
 
@@ -50,6 +56,7 @@ void drawMenuBar(Application& app) {
             if (!app.recorder().canRecord()) {
                 ImGui::TextDisabled("Not available on this OS build yet.");
             }
+            ImGui::MenuItem("Capture cursor", nullptr, &app.ui().captureCursor);
         } else {
             if (ImGui::MenuItem("Stop recording")) app.stopRecordingClicked();
         }
@@ -58,6 +65,10 @@ void drawMenuBar(Application& app) {
 
     if (ImGui::BeginMenu("Edit")) {
         ImGui::Checkbox("Black sweep intro/outro effect", &app.project().effects().blackSweepEnabled);
+        ImGui::Separator();
+        if (!app.canUndo()) ImGui::BeginDisabled();
+        if (ImGui::MenuItem("Undo")) app.undo();
+        if (!app.canUndo()) ImGui::EndDisabled();
         ImGui::EndMenu();
     }
 
@@ -68,19 +79,20 @@ void drawMenuBar(Application& app) {
         ImGui::EndMenu();
     }
 
-    ImGui::EndMainMenuBar();
+    ImGui::EndMenuBar();
 }
 
 void drawRecordingBanner(Application& app) {
     if (app.recorder().state() != RecorderState::Recording) return;
 
     ImGuiViewport* vp = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos({ vp->WorkPos.x, vp->WorkPos.y + 24 });
-    ImGui::SetNextWindowBgAlpha(0.9f);
+    ImGui::SetNextWindowPos({ vp->WorkPos.x + vp->WorkSize.x * 0.5f - 90.f, vp->WorkPos.y + 46.f });
+    ImGui::SetNextWindowBgAlpha(0.92f);
     ImGui::Begin("##recording_banner", nullptr,
                   ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
-                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::TextColored({1.f, 0.3f, 0.3f, 1.f}, "RECORDING  %.0fs", app.recorder().elapsedSec());
+                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                  ImGuiWindowFlags_NoFocusOnAppearing);
+    ImGui::TextColored({ 1.f, 0.35f, 0.35f, 1.f }, "RECORDING  %.0fs", app.recorder().elapsedSec());
     ImGui::SameLine();
     if (ImGui::Button("Stop")) app.stopRecordingClicked();
     ImGui::End();
@@ -121,16 +133,46 @@ void drawFirstRunModal(Application& app) {
 } // namespace
 
 void UIManager::draw(Application& app) {
-    ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(vp->WorkPos);
+    ImGui::SetNextWindowSize(vp->WorkSize);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(kGutter, kGutter));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+
+    ImGuiWindowFlags rootFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
+        ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBringToFrontOnFocus |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar;
+    ImGui::Begin("##root", nullptr, rootFlags);
+    ImGui::PopStyleVar(2);
 
     drawMenuBar(app);
     drawRecordingBanner(app);
     drawPendingRecordingModal(app);
     drawFirstRunModal(app);
 
-    PreviewPanel::draw(app);
-    TimelinePanel::draw(app);
+    bool hasClips = !app.project().timeline().clips().empty();
+    float exportWidth = app.ui().exportPanelCollapsed ? kExportPanelWidthCollapsed : kExportPanelWidthExpanded;
+
+    ImVec2 avail = ImGui::GetContentRegionAvail();
+    float centerWidth = std::max(100.f, avail.x - exportWidth - kGutter);
+    float centerHeight = std::max(100.f, avail.y - kBottomHeight - kGutter);
+
+    ImGui::BeginChild("##center", ImVec2(centerWidth, centerHeight), false, ImGuiWindowFlags_NoScrollbar);
+    if (hasClips) PreviewPanel::draw(app);
+    else WelcomeView::draw(app);
+    ImGui::EndChild();
+
+    ImGui::SameLine(0.f, kGutter);
+    ImGui::BeginChild("##export_panel", ImVec2(exportWidth, centerHeight), true);
     ExportDialog::draw(app);
+    ImGui::EndChild();
+
+    ImGui::BeginChild("##bottom", ImVec2(avail.x, kBottomHeight), true);
+    TimelinePanel::draw(app);
+    ImGui::EndChild();
+
+    ImGui::End();
 }
 
 } // namespace ve

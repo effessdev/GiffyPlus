@@ -121,7 +121,12 @@ void ScreenRecorder::captureLoop(double fps) {
             return;
         }
     }
-    avformat_write_header(fmt, nullptr);
+    if (avformat_write_header(fmt, nullptr) < 0) {
+        avcodec_free_context(&enc);
+        if (!(fmt->oformat->flags & AVFMT_NOFILE)) avio_closep(&fmt->pb);
+        avformat_free_context(fmt);
+        return;
+    }
 
     SwsContext* sws = sws_getContext(w, h, AV_PIX_FMT_RGBA, w, h, AV_PIX_FMT_YUV420P,
                                       SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);

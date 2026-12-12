@@ -1,6 +1,12 @@
 #include "capture/ScreenCaptureWindows.h"
 
 #if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 
 namespace ve {
@@ -45,6 +51,18 @@ bool ScreenCaptureWindows::grabFrame(std::vector<uint8_t>& outRgba, int& outWidt
 
     BitBlt(static_cast<HDC>(memDC_), 0, 0, width_, height_,
            static_cast<HDC>(screenDC_), 0, 0, SRCCOPY | CAPTUREBLT);
+
+    if (captureCursor_) {
+        // BitBlt alone doesn't grab the hardware cursor; draw it manually.
+        // Using the cursor's reported hotspot-adjusted position would be
+        // more accurate than DrawIcon's top-left placement, but this is
+        // close enough for a screen recording and keeps this simple.
+        CURSORINFO ci{};
+        ci.cbSize = sizeof(ci);
+        if (GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING)) {
+            DrawIcon(static_cast<HDC>(memDC_), ci.ptScreenPos.x, ci.ptScreenPos.y, ci.hCursor);
+        }
+    }
 
     BITMAPINFOHEADER bi{};
     bi.biSize = sizeof(BITMAPINFOHEADER);
