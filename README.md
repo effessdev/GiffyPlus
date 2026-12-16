@@ -156,8 +156,8 @@ src/
 
 ## Tools used for preparing this README
 
-[README Img Border (GitHub)](https://github.com/effessdev/readme-img-border)
-[Border for GitHub READMEs (Live Website)](https://effessdev.github.io/readme-img-border/)
+- [README Img Border (GitHub)](https://github.com/effessdev/readme-img-border)
+- [Border for GitHub READMEs (Live Website)](https://effessdev.github.io/readme-img-border/)
 
 ## License
 
