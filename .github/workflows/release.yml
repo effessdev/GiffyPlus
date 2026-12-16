@@ -41,9 +41,9 @@ jobs:
       - name: Package Release
         run: |
           mkdir -p dist/GiffyPlus
-          cp build/bin/VideoEditor.exe dist/GiffyPlus/
+          cp build/bin/GiffyPlus.exe dist/GiffyPlus/
           # Bundle required MinGW runtime DLLs so users don't need MSYS2 installed
-          ldd build/bin/VideoEditor.exe | grep '\/mingw64\/bin\/' | awk '{print $3}' | xargs -I {} cp {} dist/GiffyPlus/
+          ldd build/bin/GiffyPlus.exe | grep '\/mingw64\/bin\/' | awk '{print $3}' | xargs -I {} cp {} dist/GiffyPlus/
           cd dist
           ARCHIVE_NAME="GiffyPlus-${{ github.ref_name }}-windows-x64.zip"
           zip -r "$ARCHIVE_NAME" GiffyPlus

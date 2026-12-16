@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(VideoEditor LANGUAGES C CXX)
+project(GiffyPlus LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -86,11 +86,11 @@ if(NOT APPLE)
     list(FILTER VE_SOURCES EXCLUDE REGEX ".*\\.mm$")
 endif()
 
-add_executable(VideoEditor ${VE_SOURCES} ${VE_HEADERS})
+add_executable(GiffyPlus ${VE_SOURCES} ${VE_HEADERS})
 
-target_include_directories(VideoEditor PRIVATE src)
+target_include_directories(GiffyPlus PRIVATE src)
 
-target_link_libraries(VideoEditor PRIVATE
+target_link_libraries(GiffyPlus PRIVATE
     SDL3::SDL3
     imgui
     nlohmann_json::nlohmann_json
@@ -98,13 +98,13 @@ target_link_libraries(VideoEditor PRIVATE
 )
 
 if(WIN32)
-    target_link_libraries(VideoEditor PRIVATE gdi32 shcore)
+    target_link_libraries(GiffyPlus PRIVATE gdi32 shcore)
 endif()
 
 if(MSVC)
-    target_compile_options(VideoEditor PRIVATE /W4)
+    target_compile_options(GiffyPlus PRIVATE /W4)
 else()
-    target_compile_options(VideoEditor PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    target_compile_options(GiffyPlus PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
-set_target_properties(VideoEditor PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set_target_properties(GiffyPlus PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)

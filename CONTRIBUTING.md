@@ -30,5 +30,5 @@ cmake --build build -j
 ### Run
 
 ```
-./build/bin/VideoEditor.exe
+./build/bin/GiffyPlus.exe
 ```
