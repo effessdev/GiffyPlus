@@ -23,15 +23,22 @@ jobs:
         uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
-          update: true
+          update: false
           install: >-
             mingw-w64-x86_64-toolchain
             mingw-w64-x86_64-cmake
             mingw-w64-x86_64-ninja
             mingw-w64-x86_64-ffmpeg
             mingw-w64-x86_64-pkg-config
-            git
             zip
+
+      - name: Cache FetchContent downloads
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-fetchcontent-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-fetchcontent-
 
       - name: Configure and Build
         run: |
@@ -42,9 +49,64 @@ jobs:
         run: |
           mkdir -p dist/GiffyPlus
           cp build/bin/GiffyPlus.exe dist/GiffyPlus/
-          # Bundle required MinGW runtime DLLs so users don't need MSYS2 installed
-          ldd build/bin/GiffyPlus.exe | grep '\/mingw64\/bin\/' | awk '{print $3}' | xargs -I {} cp {} dist/GiffyPlus/
-          cd dist
+
+          # Bundle all required DLLs using iterative breadth-first resolution
+          # to avoid bash recursion limits and associative array compatibility issues
+          QUEUE_FILE=$(mktemp)
+          COPIED_FILE=$(mktemp)
+
+          # Seed queue with direct dependencies
+          ldd build/bin/GiffyPlus.exe | grep -oP '/mingw64/bin/\S+\.dll' | sort -u > "$QUEUE_FILE"
+
+          # Add critical runtime DLLs that ldd may miss
+          echo "/mingw64/bin/libgcc_s_seh-1.dll" >> "$QUEUE_FILE"
+          echo "/mingw64/bin/libstdc++-6.dll" >> "$QUEUE_FILE"
+          echo "/mingw64/bin/libwinpthread-1.dll" >> "$QUEUE_FILE"
+
+          # Iteratively resolve dependencies (breadth-first)
+          while [ -s "$QUEUE_FILE" ]; do
+            NEXT_QUEUE=$(mktemp)
+            while IFS= read -r dll; do
+              base=$(basename "$dll")
+              # Skip if already copied
+              if grep -qxF "$base" "$COPIED_FILE" 2>/dev/null; then
+                continue
+              fi
+              # Copy if exists
+              if [ -f "$dll" ]; then
+                cp "$dll" dist/GiffyPlus/
+                echo "$base" >> "$COPIED_FILE"
+                # Queue sub-dependencies
+                ldd "$dll" 2>/dev/null | grep -oP '/mingw64/bin/\S+\.dll' >> "$NEXT_QUEUE"
+              fi
+            done < "$QUEUE_FILE"
+            rm -f "$QUEUE_FILE"
+            # Deduplicate next queue
+            if [ -s "$NEXT_QUEUE" ]; then
+              sort -u "$NEXT_QUEUE" > "$QUEUE_FILE"
+            else
+              break
+            fi
+            rm -f "$NEXT_QUEUE"
+          done
+          rm -f "$QUEUE_FILE" "$COPIED_FILE"
+
+          # Copy all FFmpeg DLLs explicitly (may be loaded dynamically via dlopen)
+          cp /mingw64/bin/av*.dll dist/GiffyPlus/ 2>/dev/null || true
+          cp /mingw64/bin/sw*.dll dist/GiffyPlus/ 2>/dev/null || true
+          cp /mingw64/bin/postproc*.dll dist/GiffyPlus/ 2>/dev/null || true
+
+          # Validate: check that exe can find all its DLLs from the dist folder
+          cd dist/GiffyPlus
+          MISSING=$(ldd GiffyPlus.exe 2>/dev/null | grep "not found" || true)
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing DLLs in release package:"
+            echo "$MISSING"
+            exit 1
+          fi
+          echo "All DLL dependencies resolved successfully."
+
+          cd ..
           ARCHIVE_NAME="GiffyPlus-${{ github.ref_name }}-windows-x64.zip"
           zip -r "$ARCHIVE_NAME" GiffyPlus
           echo "ARCHIVE_NAME=$ARCHIVE_NAME" >> "$GITHUB_ENV"
