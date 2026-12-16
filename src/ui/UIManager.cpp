@@ -75,8 +75,44 @@ void drawMenuBar(Application &app) {
   }
 
   if (ImGui::BeginMenu("Edit")) {
+    EffectSettings &fx = app.project().effects();
     ImGui::Checkbox("Black sweep intro/outro effect",
-                    &app.project().effects().blackSweepEnabled);
+                    &fx.blackSweepEnabled);
+
+    ImGui::TextUnformatted("Black sweep duration:");
+    ImGui::SetNextItemWidth(160);
+    float sweepSec = static_cast<float>(fx.sweepDurationSec);
+    if (!fx.blackSweepEnabled)
+      ImGui::BeginDisabled();
+    if (ImGui::SliderFloat("##sweep_duration", &sweepSec, 0.1f, 5.0f,
+                           "%.2fs")) {
+      fx.sweepDurationSec = sweepSec;
+    }
+    if (!fx.blackSweepEnabled)
+      ImGui::EndDisabled();
+
+    ImGui::Separator();
+
+    auto &clips = app.project().timeline().clips();
+    int selIdx = app.ui().selectedClipIndex;
+    bool hasSel =
+        selIdx >= 0 && selIdx < static_cast<int>(clips.size());
+
+    ImGui::TextUnformatted("Selected clip speed:");
+    ImGui::SetNextItemWidth(160);
+    float speed =
+        hasSel ? static_cast<float>(clips[selIdx].speed()) : 1.0f;
+    if (!hasSel)
+      ImGui::BeginDisabled();
+    bool changed = ImGui::SliderFloat("##edit_menu_speed", &speed,
+                                      0.1f, 8.0f, "%.2fx");
+    if (ImGui::IsItemActivated() && hasSel)
+      app.pushUndoSnapshot();
+    if (changed && hasSel)
+      clips[selIdx].setSpeed(speed);
+    if (!hasSel)
+      ImGui::EndDisabled();
+
     ImGui::Separator();
     if (!app.canUndo())
       ImGui::BeginDisabled();

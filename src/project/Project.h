@@ -27,7 +27,9 @@ struct EffectSettings {
   // / outro hide sweep. Kept small and fixed for now; exposed as a
   // single checkbox per the spec, not a tunable - future work can
   // expose this.
-  double sweepDurationSec = 0.6;
+  double sweepDurationSec =
+      0.1; // minimum allowed by the slider /
+           // BlackSweepEffect::timingFor's clamp
 };
 
 struct ExportSettings {
