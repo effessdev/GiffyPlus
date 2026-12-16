@@ -1,148 +1,186 @@
 # GiffyPlus
 
-A lightweight desktop app combining a screen recorder with a non-destructive
-video editor, built on FFmpeg (libavformat/libavcodec/libavfilter/libswscale),
-SDL3, and Dear ImGui.
+A lightweight, keyboard-friendly video editor for Windows — trim, splice, transform, apply a signature black-sweep intro/outro, record your screen, and export to animated WebP, GIF, MP4, MOV, MKV or WebM.
 
-This is a real, from-scratch project skeleton meant to be built on over
-time, not a single demo file. It's organized so each concern lives in its
-own module and can be worked on (and tested) independently.
+> **Platform:** GiffyPlus is currently **Windows-only**. It relies on Win32 GDI screen capture and a Windows-style settings layout (`%APPDATA%\VideoEditor`).
 
-## Status at a glance
+---
 
-| Spec item                                             | Status                                                                                                                |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| 1. Open existing video file                           | **Done** - `Application::openVideoFile`, File > Open video...                                                         |
-| 2. Record button, minimize, stop, keep/discard        | **Done** on Windows; capture backend stubbed on Linux/macOS (see below)                                               |
-| 3. Trim / split / move in-out / reorder clips         | **Done** - `timeline/`, `ui/TimelinePanel`                                                                            |
-| 4. Per-clip speed                                     | **Done** - `Clip::setSpeed`, timeline speed slider                                                                    |
-| 5. Canvas resolution via drag-crop in preview         | **Done** - `ui/PreviewPanel` canvas-crop handles, `CanvasSettings::region`                                            |
-| 6. Move/zoom clips                                    | **Done** - `ui/PreviewPanel` clip-transform mode, `Transform::panX/panY/zoom`                                         |
-| 7. Preview accurate on timing, lower-res OK           | **Done** - `media/FrameCompositor.cpp` is shared by preview and export                                                |
-| 8. Export to WebP/GIF/MP4/MOV/MKV/WebM                | **Done**, with caveats on GIF/WebP quality (see below)                                                                |
-| 9. Resolution/FPS/quality controls                    | **Done** - `ui/ExportDialog`                                                                                          |
-| 10. 4 save modes                                      | **Done** - `app/SaveManager`                                                                                          |
-| 11. Configurable recording folder, asked on first run | **Done** - `app/Settings`                                                                                             |
-| 12. Black-sweep effect toggle                         | **Done** for preview + the general approach for export; the exact `geq` export expression is a rough edge (see below) |
+## Features
 
-## Building
+- **Timeline editing**
+  - Import video files and stack them as clips.
+  - Split at the playhead, drag clips to reorder, drag clip edges to trim.
+  - Per-clip playback speed from `0.10x` to `8.00x`.
+  - 50-step undo stack (in-memory).
+- **Preview & framing**
+  - Live preview at the playhead position.
+  - **Canvas crop** — drag a rectangle over the preview to crop-and-recompose the output.
+  - **Clip transform** — pan and zoom the selected clip with the mouse (wheel zooms, drag pans).
+- **Effects**
+  - Optional **Black Sweep** intro/outro: a diagonal wipe to near-black that plays for a configurable duration at the start and end of the export.
+- **Screen recording**
+  - Built-in screen recorder (H.264 / MP4, ultrafast preset, CRF 20).
+  - Optional **capture cursor**.
+  - Window minimizes automatically when recording starts; restoring it stops the recording.
+  - After stopping, choose to open the recording in the editor or discard it.
+- **Export**
+  - Formats: **WebP (animated)**, **GIF**, **MP4 (H.264)**, **MOV (H.264)**, **MKV (H.264)**, **WebM (VP9)**.
+  - Adjustable framerate, resolution (relative % of canvas), and quality slider (0–100).
+  - Four save modes:
+    - Overwrite existing file (same folder as the source, extension normalized to the chosen format).
+    - Save a numbered copy (`name_1.ext`, `name_2.ext`, …).
+    - **Save To…** via the native file dialog.
+    - Overwrite last save.
+  - Background export with progress bar and cancellation.
+- **Persistence**
+  - Recording folder, export defaults (format, fps, resolution, quality), and Black Sweep settings are saved to `%APPDATA%\VideoEditor\settings.json` and restored on next launch.
+- **Keyboard-driven workflow**
+  - Full shortcut set for editing, playback, zooming, and exporting (see below).
+- **First-run setup**
+  - Prompts for a recordings folder the first time the app is launched.
 
-Requires a C++20 compiler, CMake 3.21+, and a system FFmpeg install
-(`libavformat`, `libavcodec`, `libavfilter`, `libavutil`, `libswscale`,
-`libswresample` - dev packages, discoverable via pkg-config). SDL3, Dear
-ImGui and nlohmann/json are fetched automatically via `FetchContent`.
+---
 
-```bash
-# Linux (Debian/Ubuntu example)
-sudo apt install libavformat-dev libavcodec-dev libavfilter-dev \
-                  libavutil-dev libswscale-dev libswresample-dev \
-                  pkg-config
+## Screenshots
 
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
-./build/bin/VideoEditor
+_Coming soon..._
+
+---
+
+## Installation
+
+### Pre-built binaries
+
+1. Download the latest Windows release from the [Releases](../../releases) page.
+2. Extract the archive to any folder.
+3. Run `GiffyPlus.exe`.
+
+### Build from source
+
+GiffyPlus has no build script checked in yet, but it is a plain C++ project. You'll need:
+
+- **Visual Studio 2022** (or MSVC compatible toolchain) with the C++20 toolset
+- **CMake ≥ 3.20**
+- **SDL3** (only `SDL3` itself is required)
+- **Dear ImGui** with the SDL3 + SDLRenderer3 backends
+- **FFmpeg** shared or static libs — `libavcodec`, `libavformat`, `libavutil`, `libswscale`
+- **nlohmann/json** (single-header)
+- On Windows, the **`ScreenCaptureWindows`** implementation is compiled in automatically.
+
+Rough build steps:
+
+```bat
+:: From the repository root, with the above libraries available on the include/link path:
+mkdir build && cd build
+cmake -G "Visual Studio 17 2022" -A x64 ..
+cmake --build . --config Release
 ```
 
-On Windows, point `CMAKE_PREFIX_PATH` at an FFmpeg dev build (e.g. from
-vcpkg: `vcpkg install ffmpeg[avcodec,avformat,avfilter,swscale,swresample]`)
-so `pkg_check_modules` can find it; the Windows GDI capture backend is
-enabled automatically (`VE_ENABLE_WINDOWS_CAPTURE`).
+The resulting binary is `build\Release\GiffyPlus.exe`.
 
-This project has not been built or run in the environment it was written
-in (no display, no FFmpeg/SDL3 dev headers, no ability to record a
-screen), so treat it as carefully-written but **uncompiled** code. Expect
-to fix a handful of real-world build errors (header paths, FFmpeg version
-API drift, etc.) on first build - the architecture and logic are the
-deliverable here, not a guarantee of a clean first compile.
+> Encoder availability depends on the FFmpeg build you link against. You need `libx264` for MP4/MOV/MKV and `libvpx-vp9` for WebM. Animated WebP and GIF use FFmpeg's native encoders.
+
+---
+
+## Usage
+
+1. **Open a video** — `File → Open video…` (`Ctrl+O`), or drag & drop when the welcome screen is showing.
+2. **Trim & split** — drag the clip edges, or press `S` to split at the playhead.
+3. **Reorder** — drag clips along the timeline.
+4. **Speed** — select a clip and use the `Speed:` slider in the timeline toolbar (or `Edit → Selected clip speed`).
+5. **Crop / transform** — toggle `Crop` in the timeline toolbar (or press `C`) to switch between Canvas Crop and Clip Transform modes, then drag in the preview.
+6. **Effects** — enable and tune the Black Sweep under `Edit → Black sweep intro/outro effect`.
+7. **Record** — `Record → Start recording`. The window minimizes; restore it (or click **Stop** in the floating banner) to end the recording.
+8. **Export** — pick a format, framerate, resolution and quality in the right-hand Export panel, then choose one of the save buttons. `Ctrl+E` expands the panel.
+
+---
+
+## Keyboard shortcuts
+
+| Shortcut                        | Action                                                   |
+| ------------------------------- | -------------------------------------------------------- |
+| `Space`                         | Play / Pause                                             |
+| `S`                             | Split clip at playhead                                   |
+| `Ctrl + S`                      | Quick-save (overwrite last save, otherwise Save As…)     |
+| `Ctrl + O`                      | Open video…                                              |
+| `Ctrl + E`                      | Expand the Export panel                                  |
+| `Ctrl + Z`                      | Undo                                                     |
+| `Delete` / `Backspace`          | Delete the selected clip                                 |
+| `C`                             | Toggle Canvas Crop / Clip Transform drag mode            |
+| `F`                             | Fit timeline to view                                     |
+| `←` / `→`                       | Step playhead by one frame (hold `Shift` for one second) |
+| `Home` / `End`                  | Jump to start / end of timeline                          |
+| `-` / `+` (or numpad `-` / `+`) | Zoom timeline out / in                                   |
+
+---
+
+## Supported formats
+
+**Input:** any container/codec FFmpeg can decode with a video stream.
+
+**Export:**
+
+| Format        | Encoder                                  | Notes                                                             |
+| ------------- | ---------------------------------------- | ----------------------------------------------------------------- |
+| Animated WebP | `libwebp` / native                       | Loops infinitely.                                                 |
+| GIF           | native GIF encoder                       | Quality slider currently has no effect — see _Known limitations_. |
+| MP4           | `libx264` (fallback: any H.264 encoder)  | CRF mapped from the quality slider.                               |
+| MOV           | `libx264`                                | Same encoding as MP4.                                             |
+| MKV           | `libx264`                                | Same encoding as MP4.                                             |
+| WebM          | `libvpx-vp9` (fallback: any VP9 encoder) | CRF mapped from the quality slider.                               |
+
+---
+
+## Configuration
+
+Settings live at:
+
+```
+%APPDATA%\VideoEditor\settings.json
+```
+
+They include:
+
+- `recordingFolder` — where screen recordings are written
+- `blackSweepEnabled`, `sweepDurationSec`
+- `exportFormat`, `exportFps`, `exportWidth`, `exportHeight`, `exportQuality`
+
+Deleting the file resets everything to defaults.
+
+---
+
+## Known limitations
+
+- **Windows-only.** Non-Windows builds compile a stub screen-capture backend that cannot record.
+- **GIF export** uses FFmpeg's native GIF encoder without a palette-generation pass, so colors and file size are not optimal; the quality slider is ignored for GIF.
+- **Black Sweep in export** is currently implemented as a per-pixel post-process on the composited frame in the preview path; the FFmpeg filter-graph version is a placeholder (chroma is fixed to 128) and is not wired into the exporter yet.
+- **Undo history is in-memory only** and is not persisted across launches.
+- **Canvas crop** and **clip transform** are nearest-neighbor; no antialiased scaling is performed for those operations.
+- The **Fit** button estimates the available timeline width and may not match the exact viewport width.
+
+---
 
 ## Project layout
 
 ```
 src/
-  app/        Application lifecycle (SDL3+ImGui), Settings, SaveManager
-  project/    Project (the serializable edit: timeline, canvas, effects, export settings)
-  timeline/   Clip + Timeline - the non-destructive edit model
-  media/      MediaSource (FFmpeg demux/decode), FrameCompositor (shared preview/export render), PreviewPlayer
+  app/        Application, SaveManager, Settings
+  capture/    ScreenRecorder + Win32 GDI capture backend
   effects/    BlackSweepEffect
-  export/     Exporter (encodes the composited frames to the chosen format)
-  capture/    IScreenCapture + ScreenRecorder (screen recording pipeline)
-  ui/         UIManager + panels (Dear ImGui)
+  export/     Exporter (FFmpeg encode/mux)
+  media/      MediaSource, FrameCompositor, PreviewPlayer
+  project/    Project, ExportFormat helpers
+  timeline/   Clip, Timeline
+  ui/         UIManager, panels, dialogs, theme
+  main.cpp
 ```
 
-### Why a shared `FrameCompositor`
+---
 
-Item 7 asks for the preview to be accurate about speed/order/trims while
-allowing lower resolution. `media/FrameCompositor.cpp` is the single
-function that resolves timeline → source timestamp → decoded frame →
-transform → canvas crop → black-sweep overlay. `PreviewPlayer` calls it at
-a capped decode width (960px) and a fixed preview buffer size;
-`Exporter` calls the _exact same function_ at full export resolution with
-unlimited decode width. Preview and export can't disagree about timing or
-ordering because they're not two implementations - they're one.
+## License
 
-## Known rough edges / what's deliberately deferred
+GiffyPlus is licensed under the **GNU General Public License v3.0**.
 
-This was scoped as "pick the most important things, do that, and save the
-hard things for later," per the brief. In priority order, here's what
-still needs real work:
-
-1. **Screen capture on Linux/macOS.** `capture/ScreenCaptureStub` is a
-   placeholder (`isAvailable() == false`). Linux needs a PipeWire/
-   xdg-desktop-portal path for Wayland (with an X11+XShm fallback for
-   older setups); macOS needs ScreenCaptureKit. Both are substantial,
-   OS-specific pieces of work with their own permission models, which is
-   why only the Windows GDI `BitBlt` backend (`ScreenCaptureWindows`) is
-   implemented. GDI capture is also simple-but-dated: a DXGI Desktop
-   Duplication backend would be the natural next step on Windows too
-   (lower CPU, catches hardware overlays GDI misses).
-
-2. **GIF/WebP export quality.** `Exporter` currently converts RGBA frames
-   via a single generic `sws_scale` into whatever pixel format the chosen
-   codec reports first (`codec->pix_fmts[0]`). For MP4/MOV/MKV/WebM
-   (H.264/VP9, into YUV420P) this is the normal, correct path. For GIF in
-   particular, real quality needs a proper two-pass palette: generate a
-   palette per scene (or globally) and dither against it - the classic
-   `palettegen`/`paletteuse` filter pair - rather than relying on
-   whatever default quantization `sws_scale`/the bare encoder falls back
-   to. WebP is in better shape (ffmpeg's native WebP encoder takes a
-   `quality` option directly) but hasn't been tuned either.
-
-3. **The black-sweep effect's export-side `geq` expression**
-   (`BlackSweepEffect::buildGeqExpr`) is written out but not wired into
-   the exporter's filter graph yet, and its chroma handling is a
-   placeholder (`cb_expr`/`cr_expr` fixed at 128, i.e. it doesn't tint
-   correctly away from pure grayscale sweeps). Right now the exporter
-   gets correct behavior for this effect "for free" because
-   `FrameCompositor` applies it in RGBA space before the frame is ever
-   handed to the encoder - the `geq` path exists for a future where the
-   effect should live in an actual `libavfilter` graph (e.g. once there's
-   hardware-accelerated decode/encode and frames aren't round-tripping
-   through a plain `std::vector<uint8_t>` RGBA buffer anymore). Until
-   then, it's untested surface area - budget time to verify the
-   expression syntax against a real ffmpeg build before relying on it.
-
-4. **Project save/load (.vep file).** `Project` is structured to be easy
-   to serialize (it's just the timeline + canvas + effects + export
-   settings), but there's no JSON (de)serialization wired up yet the way
-   there is for `Settings`. Needed before someone can close the app
-   mid-edit and come back to it.
-
-5. **Undo/redo.** Every edit (`Clip::setTrim`, `Timeline::reorder`,
-   transform drags, etc.) is a plain mutation right now. A command
-   pattern or snapshot-diff history would be the natural next layer once
-   the core interactions above feel right.
-
-6. **Frame-accurate preview playback / scrubbing performance.**
-   `MediaSource::getFrameAtSec` does a backward seek + forward decode on
-   every call, which is correct but not fast for real-time playback
-   scrubbing on larger files. A small decode-ahead cache keyed by
-   (source, approximate time) would smooth this out without touching the
-   accuracy guarantees in `FrameCompositor`.
-
-7. **Export performance.** The current exporter composites every frame
-   on the CPU through `FrameCompositor` (per-pixel black-sweep math
-   included) and encodes serially on one thread. Fine for short
-   screen-recording-length clips; a longer timeline would benefit from
-   multithreaded composition and/or hardware encode (`h264_nvenc`,
-   `h264_videotoolbox`, etc. - `pickEncoder` in `Exporter.cpp` is the one
-   place that would need alternatives tried first).
+See the [LICENSE](LICENSE) file for the full text, or read it online at
+<https://www.gnu.org/licenses/gpl-3.0.html>.
