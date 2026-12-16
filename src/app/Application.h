@@ -113,6 +113,14 @@ private:
   void handleKeyDown(const SDL_KeyboardEvent &key);
   void advancePlayback(double dtSec);
 
+  // Copies the persisted effect/export preferences from Settings onto
+  // project_. Called once on startup (after Settings::load()) and
+  // again after discardAndStartOver(), so "start over" clears the
+  // timeline but keeps the user's remembered effect/export prefs
+  // rather than resetting to EffectSettings/ExportSettings' own
+  // compile-time defaults.
+  void applyPersistedSettings();
+
   SDL_Window *window_ = nullptr;
   SDL_Renderer *renderer_ = nullptr;
   SDL_Texture *previewTexture_ = nullptr;

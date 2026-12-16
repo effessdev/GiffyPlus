@@ -75,6 +75,7 @@ bool Application::init() {
   if (!Settings::instance().hasRecordingFolder()) {
     ui_.showFirstRunPrompt = true;
   }
+  applyPersistedSettings();
 
   lastFrameTime_ = std::chrono::steady_clock::now();
   running_ = true;
@@ -404,6 +405,21 @@ void Application::discardAndStartOver() {
   project_ = Project{};
   ui_ = UiState{};
   undoStack_.clear();
+  applyPersistedSettings();
+}
+
+void Application::applyPersistedSettings() {
+  Settings &s = Settings::instance();
+  EffectSettings &fx = project_.effects();
+  fx.blackSweepEnabled = s.blackSweepEnabled();
+  fx.sweepDurationSec = s.sweepDurationSec();
+
+  ExportSettings &es = project_.exportSettings();
+  es.format = s.exportFormat();
+  es.fps = s.exportFps();
+  es.width = s.exportWidth();
+  es.height = s.exportHeight();
+  es.quality = s.exportQuality();
 }
 
 void Application::openSourceFolder() {

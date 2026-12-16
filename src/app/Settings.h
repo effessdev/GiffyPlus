@@ -1,4 +1,5 @@
 #pragma once
+#include "project/Project.h"
 #include <optional>
 #include <string>
 
@@ -22,6 +23,26 @@ public:
     return recordingFolder_.has_value();
   }
 
+  // Remembered editing/export preferences, applied to each new or
+  // reset Project (see Application::applyPersistedSettings). Defaults
+  // here mirror EffectSettings/ExportSettings' own compile-time
+  // defaults, used only until the user changes something and it gets
+  // saved for the first time.
+  bool blackSweepEnabled() const { return blackSweepEnabled_; }
+  double sweepDurationSec() const { return sweepDurationSec_; }
+  ExportFormat exportFormat() const { return exportFormat_; }
+  double exportFps() const { return exportFps_; }
+  int exportWidth() const { return exportWidth_; }
+  int exportHeight() const { return exportHeight_; }
+  int exportQuality() const { return exportQuality_; }
+
+  void setBlackSweepEnabled(bool v);
+  void setSweepDurationSec(double v);
+  void setExportFormat(ExportFormat f);
+  void setExportFps(double fps);
+  void setExportResolution(int w, int h);
+  void setExportQuality(int q);
+
   void load();
   void save() const;
 
@@ -30,6 +51,14 @@ public:
 private:
   Settings() = default;
   std::optional<std::string> recordingFolder_;
+
+  bool blackSweepEnabled_ = true;
+  double sweepDurationSec_ = 0.6;
+  ExportFormat exportFormat_ = ExportFormat::WebP;
+  double exportFps_ = 30.0;
+  int exportWidth_ = 1920;
+  int exportHeight_ = 1080;
+  int exportQuality_ = 80;
 };
 
 } // namespace ve

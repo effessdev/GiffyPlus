@@ -1,6 +1,7 @@
 #include "ui/ExportDialog.h"
 #include "app/Application.h"
 #include "app/SaveManager.h"
+#include "app/Settings.h"
 #include <SDL3/SDL_dialog.h>
 #include <algorithm>
 #include <cmath>
@@ -49,8 +50,10 @@ void ExportDialog::draw(Application &app) {
   if (ImGui::BeginCombo("##format", toDisplayName(es.format))) {
     for (ExportFormat f : kAllFormats) {
       bool isSelected = (f == es.format);
-      if (ImGui::Selectable(toDisplayName(f), isSelected))
+      if (ImGui::Selectable(toDisplayName(f), isSelected)) {
         es.format = f;
+        Settings::instance().setExportFormat(es.format);
+      }
       if (isSelected)
         ImGui::SetItemDefaultFocus();
     }
@@ -62,8 +65,10 @@ void ExportDialog::draw(Application &app) {
               static_cast<int>(std::lround(es.fps)));
   float fps = static_cast<float>(es.fps);
   ImGui::SetNextItemWidth(-1);
-  if (ImGui::SliderFloat("##fps", &fps, 1.f, 60.f, ""))
+  if (ImGui::SliderFloat("##fps", &fps, 1.f, 60.f, "")) {
     es.fps = std::max(1.f, fps);
+    Settings::instance().setExportFps(es.fps);
+  }
 
   ImGui::Dummy(ImVec2(0, 4));
   float scalePct = canvas.width > 0 ? static_cast<float>(es.width) /
@@ -78,12 +83,15 @@ void ExportDialog::draw(Application &app) {
                                canvas.width * scalePct / 100.f)));
     es.height = std::max(2, static_cast<int>(std::lround(
                                 canvas.height * scalePct / 100.f)));
+    Settings::instance().setExportResolution(es.width, es.height);
   }
 
   ImGui::Dummy(ImVec2(0, 4));
   ImGui::Text("Quality: %d", es.quality);
   ImGui::SetNextItemWidth(-1);
-  ImGui::SliderInt("##quality", &es.quality, 0, 100, "");
+  if (ImGui::SliderInt("##quality", &es.quality, 0, 100, "")) {
+    Settings::instance().setExportQuality(es.quality);
+  }
 
   double total = app.project().timeline().totalDurationSec();
   int frames = static_cast<int>(std::llround(total * es.fps));

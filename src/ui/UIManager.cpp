@@ -76,8 +76,10 @@ void drawMenuBar(Application &app) {
 
   if (ImGui::BeginMenu("Edit")) {
     EffectSettings &fx = app.project().effects();
-    ImGui::Checkbox("Black sweep intro/outro effect",
-                    &fx.blackSweepEnabled);
+    if (ImGui::Checkbox("Black sweep intro/outro effect",
+                        &fx.blackSweepEnabled)) {
+      Settings::instance().setBlackSweepEnabled(fx.blackSweepEnabled);
+    }
 
     ImGui::TextUnformatted("Black sweep duration:");
     ImGui::SetNextItemWidth(160);
@@ -87,6 +89,7 @@ void drawMenuBar(Application &app) {
     if (ImGui::SliderFloat("##sweep_duration", &sweepSec, 0.1f, 5.0f,
                            "%.2fs")) {
       fx.sweepDurationSec = sweepSec;
+      Settings::instance().setSweepDurationSec(fx.sweepDurationSec);
     }
     if (!fx.blackSweepEnabled)
       ImGui::EndDisabled();
