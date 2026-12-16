@@ -117,8 +117,13 @@ void drawRulerAndStrip(Application &app) {
   double total = timeline.totalDurationSec();
   float pxPerSec = ui.timelinePxPerSecond;
 
-  ImGui::BeginChild("##timeline_scroll",
-                    ImVec2(0, kRulerHeight + kTrackHeight + 10),
+  // Reserve extra height for the horizontal scrollbar itself -
+  // otherwise, once zoomed-in content overflows horizontally, the
+  // scrollbar eats into the child's own height and triggers an
+  // unwanted vertical scrollbar too.
+  float reservedHeight =
+      kRulerHeight + kTrackHeight + ImGui::GetStyle().ScrollbarSize;
+  ImGui::BeginChild("##timeline_scroll", ImVec2(0, reservedHeight),
                     false, ImGuiWindowFlags_HorizontalScrollbar);
 
   ImVec2 origin = ImGui::GetCursorScreenPos();

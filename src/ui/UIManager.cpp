@@ -16,7 +16,7 @@ namespace {
 
 constexpr float kExportPanelWidthExpanded = 300.f;
 constexpr float kExportPanelWidthCollapsed = 34.f;
-constexpr float kBottomHeight = 160.f; // Guessed height
+constexpr float kBottomHeight = 170.f; // Guessed height
 constexpr float kGutter = 10.f;
 
 void onOpenVideoChosen(void *userdata, const char *const *filelist,
