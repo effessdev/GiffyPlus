@@ -45,11 +45,11 @@ void drawMenuBar(Application &app) {
     return;
 
   if (ImGui::BeginMenu("File")) {
-    if (ImGui::MenuItem("Open video...")) {
+    if (ImGui::MenuItem("Open video...", "Ctrl+O")) {
       SDL_ShowOpenFileDialog(onOpenVideoChosen, &app, app.window(),
                              nullptr, 0, nullptr, false);
     }
-    if (ImGui::MenuItem("Export..."))
+    if (ImGui::MenuItem("Export...", "Ctrl+E"))
       app.ui().exportPanelCollapsed = false;
     ImGui::EndMenu();
   }
@@ -80,7 +80,7 @@ void drawMenuBar(Application &app) {
     ImGui::Separator();
     if (!app.canUndo())
       ImGui::BeginDisabled();
-    if (ImGui::MenuItem("Undo"))
+    if (ImGui::MenuItem("Undo", "Ctrl+Z"))
       app.undo();
     if (!app.canUndo())
       ImGui::EndDisabled();

@@ -247,6 +247,12 @@ void TimelinePanel::draw(Application &app) {
       "Split cuts at the playhead \xC2\xB7 total %s",
       formatTime(app.project().timeline().totalDurationSec())
           .c_str());
+  ImGui::TextDisabled(
+      "Shortcuts: Space play/pause \xC2\xB7 S split \xC2\xB7 Del "
+      "delete clip \xC2\xB7 \xE2\x86\x90/\xE2\x86\x92 step "
+      "(+Shift = 1s) \xC2\xB7 Home/End \xC2\xB7 C crop \xC2\xB7 "
+      "-/+ zoom \xC2\xB7 F fit \xC2\xB7 Ctrl+Z undo \xC2\xB7 "
+      "Ctrl+S save \xC2\xB7 Ctrl+O open");
 }
 
 } // namespace ve

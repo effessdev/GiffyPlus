@@ -110,6 +110,7 @@ private:
   void shutdown();
   void updatePreviewTexture();
   void processEvent(const SDL_Event &e);
+  void handleKeyDown(const SDL_KeyboardEvent &key);
   void advancePlayback(double dtSec);
 
   SDL_Window *window_ = nullptr;

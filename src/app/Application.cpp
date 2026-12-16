@@ -10,11 +10,35 @@
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
 
+#include <SDL3/SDL_dialog.h>
+#include <algorithm>
 #include <filesystem>
 
 namespace fs = std::filesystem;
 
 namespace ve {
+
+namespace {
+
+// Keyboard-triggered equivalents of ExportDialog's "Save To..." and
+// UIManager's "Open video..." file dialogs - same callbacks, just
+// invoked from a shortcut instead of a button.
+void onQuickSaveChosen(void *userdata, const char *const *filelist,
+                       int) {
+  auto *app = static_cast<Application *>(userdata);
+  if (!filelist || !filelist[0])
+    return; // user cancelled
+  app->beginExport(SaveMode::SaveAs, std::string(filelist[0]));
+}
+
+void onQuickOpenChosen(void *userdata, const char *const *filelist,
+                       int) {
+  auto *app = static_cast<Application *>(userdata);
+  if (filelist && filelist[0])
+    app->openVideoFile(filelist[0]);
+}
+
+} // namespace
 
 Application::Application() : preview_(project_) {}
 
@@ -82,6 +106,115 @@ void Application::processEvent(const SDL_Event &e) {
     running_ = false;
   if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
     running_ = false;
+  if (e.type == SDL_EVENT_KEY_DOWN)
+    handleKeyDown(e.key);
+}
+
+void Application::handleKeyDown(const SDL_KeyboardEvent &key) {
+  // Don't steal keys from an ImGui text field (none exist yet, but
+  // this keeps shortcuts safe if one's added later).
+  if (ImGui::GetIO().WantTextInput)
+    return;
+
+  const bool ctrl = (key.mod & SDL_KMOD_CTRL) != 0;
+  const bool shift = (key.mod & SDL_KMOD_SHIFT) != 0;
+  Timeline &timeline = project_.timeline();
+  const double total = timeline.totalDurationSec();
+
+  // One-shot actions: ignore SDL's key-repeat so holding the key
+  // doesn't re-split/re-delete/re-undo every repeat tick.
+  if (!key.repeat) {
+    switch (key.key) {
+    case SDLK_SPACE:
+      ui_.isPlaying = !ui_.isPlaying;
+      return;
+    case SDLK_S:
+      if (ctrl) {
+        if (SaveManager::canOverwriteLastSave(project_))
+          beginExport(SaveMode::OverwriteLastSave, std::nullopt);
+        else
+          SDL_ShowSaveFileDialog(onQuickSaveChosen, this, window_,
+                                 nullptr, 0, nullptr);
+      } else {
+        pushUndoSnapshot();
+        timeline.splitAt(ui_.playheadSec);
+      }
+      return;
+    case SDLK_O:
+      if (ctrl)
+        SDL_ShowOpenFileDialog(onQuickOpenChosen, this, window_,
+                               nullptr, 0, nullptr, false);
+      return;
+    case SDLK_E:
+      if (ctrl)
+        ui_.exportPanelCollapsed = false;
+      return;
+    case SDLK_Z:
+      if (ctrl && canUndo())
+        undo();
+      return;
+    case SDLK_DELETE:
+    case SDLK_BACKSPACE:
+      if (ui_.selectedClipIndex >= 0 &&
+          ui_.selectedClipIndex <
+              static_cast<int>(timeline.clips().size())) {
+        pushUndoSnapshot();
+        timeline.removeClip(ui_.selectedClipIndex);
+        ui_.selectedClipIndex = -1;
+      }
+      return;
+    case SDLK_C:
+      ui_.dragMode = ui_.dragMode == PreviewDragMode::CanvasCrop
+                         ? PreviewDragMode::ClipTransform
+                         : PreviewDragMode::CanvasCrop;
+      return;
+    case SDLK_F:
+      if (total > 0.01) {
+        // Same formula as TimelinePanel's "Fit" button; it uses the
+        // live available width, which isn't accessible here, so this
+        // uses a fixed reasonable estimate instead.
+        ui_.timelinePxPerSecond = std::clamp(
+            static_cast<float>(800.0 / total), 10.f, 2000.f);
+      }
+      return;
+    default:
+      break;
+    }
+  }
+
+  // Continuous actions: fine to repeat while the key is held.
+  switch (key.key) {
+  case SDLK_LEFT:
+    ui_.isPlaying = false;
+    ui_.playheadSec = std::clamp(
+        ui_.playheadSec - (shift ? 1.0 : 1.0 / 30.0), 0.0, total);
+    break;
+  case SDLK_RIGHT:
+    ui_.isPlaying = false;
+    ui_.playheadSec = std::clamp(
+        ui_.playheadSec + (shift ? 1.0 : 1.0 / 30.0), 0.0, total);
+    break;
+  case SDLK_HOME:
+    ui_.isPlaying = false;
+    ui_.playheadSec = 0.0;
+    break;
+  case SDLK_END:
+    ui_.isPlaying = false;
+    ui_.playheadSec = total;
+    break;
+  case SDLK_MINUS:
+  case SDLK_KP_MINUS:
+    ui_.timelinePxPerSecond =
+        std::max(10.f, ui_.timelinePxPerSecond / 1.25f);
+    break;
+  case SDLK_EQUALS:
+  case SDLK_KP_PLUS:
+    ui_.timelinePxPerSecond =
+        std::min(2000.f, ui_.timelinePxPerSecond * 1.25f);
+    break;
+  default:
+    break;
+  }
 }
 
 void Application::advancePlayback(double dtSec) {
