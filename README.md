@@ -2,9 +2,7 @@
 
 A lightweight, keyboard-friendly video editor for Windows — trim, splice, transform, apply a signature black-sweep intro/outro, record your screen, and export to animated WebP, GIF, MP4, MOV, MKV or WebM.
 
-> **Platform:** GiffyPlus is currently **Windows-only**. It relies on Win32 GDI screen capture and a Windows-style settings layout (`%APPDATA%\VideoEditor`).
-
----
+<img width="939" height="552" alt="Screenshot" src="https://github.com/user-attachments/assets/ae530b33-ede2-4916-8305-b3559116c3b4" />
 
 ## Features
 
@@ -40,14 +38,6 @@ A lightweight, keyboard-friendly video editor for Windows — trim, splice, tran
 - **First-run setup**
   - Prompts for a recordings folder the first time the app is launched.
 
----
-
-## Screenshots
-
-_Coming soon..._
-
----
-
 ## Installation
 
 ### Pre-built binaries
@@ -81,8 +71,6 @@ The resulting binary is `build\Release\GiffyPlus.exe`.
 
 > Encoder availability depends on the FFmpeg build you link against. You need `libx264` for MP4/MOV/MKV and `libvpx-vp9` for WebM. Animated WebP and GIF use FFmpeg's native encoders.
 
----
-
 ## Usage
 
 1. **Open a video** — `File → Open video…` (`Ctrl+O`), or drag & drop when the welcome screen is showing.
@@ -93,8 +81,6 @@ The resulting binary is `build\Release\GiffyPlus.exe`.
 6. **Effects** — enable and tune the Black Sweep under `Edit → Black sweep intro/outro effect`.
 7. **Record** — `Record → Start recording`. The window minimizes; restore it (or click **Stop** in the floating banner) to end the recording.
 8. **Export** — pick a format, framerate, resolution and quality in the right-hand Export panel, then choose one of the save buttons. `Ctrl+E` expands the panel.
-
----
 
 ## Keyboard shortcuts
 
@@ -113,8 +99,6 @@ The resulting binary is `build\Release\GiffyPlus.exe`.
 | `Home` / `End`                  | Jump to start / end of timeline                          |
 | `-` / `+` (or numpad `-` / `+`) | Zoom timeline out / in                                   |
 
----
-
 ## Supported formats
 
 **Input:** any container/codec FFmpeg can decode with a video stream.
@@ -129,8 +113,6 @@ The resulting binary is `build\Release\GiffyPlus.exe`.
 | MOV           | `libx264`                                | Same encoding as MP4.                                             |
 | MKV           | `libx264`                                | Same encoding as MP4.                                             |
 | WebM          | `libvpx-vp9` (fallback: any VP9 encoder) | CRF mapped from the quality slider.                               |
-
----
 
 ## Configuration
 
@@ -148,8 +130,6 @@ They include:
 
 Deleting the file resets everything to defaults.
 
----
-
 ## Known limitations
 
 - **Windows-only.** Non-Windows builds compile a stub screen-capture backend that cannot record.
@@ -158,8 +138,6 @@ Deleting the file resets everything to defaults.
 - **Undo history is in-memory only** and is not persisted across launches.
 - **Canvas crop** and **clip transform** are nearest-neighbor; no antialiased scaling is performed for those operations.
 - The **Fit** button estimates the available timeline width and may not match the exact viewport width.
-
----
 
 ## Project layout
 
@@ -175,8 +153,6 @@ src/
   ui/         UIManager, panels, dialogs, theme
   main.cpp
 ```
-
----
 
 ## License
 
