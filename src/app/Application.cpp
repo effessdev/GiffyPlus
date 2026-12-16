@@ -109,6 +109,14 @@ void Application::processEvent(const SDL_Event &e) {
     running_ = false;
   if (e.type == SDL_EVENT_KEY_DOWN)
     handleKeyDown(e.key);
+  // The window was auto-minimized by startRecording(); treat its
+  // reappearance (the user switching back to it) the same as
+  // clicking "Stop" on the recording banner.
+  if (e.type == SDL_EVENT_WINDOW_RESTORED &&
+      wasMinimizedForRecording_ &&
+      recorder_.state() == RecorderState::Recording) {
+    stopRecordingClicked();
+  }
 }
 
 void Application::handleKeyDown(const SDL_KeyboardEvent &key) {
