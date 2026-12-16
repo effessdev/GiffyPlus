@@ -201,9 +201,6 @@ ExportResult Exporter::run(Project &project,
 
   AVDictionary *encOpts = nullptr;
   applyQualityOptions(&encOpts, settings.format, settings.quality);
-  // Loop forever for animated WebP/GIF previews of the export.
-  if (settings.format == ExportFormat::WebP)
-    av_opt_set_int(ctx.enc->priv_data, "loop", 0, 0);
 
   if (avcodec_open2(ctx.enc, codec, &encOpts) < 0) {
     av_dict_free(&encOpts);
@@ -225,7 +222,14 @@ ExportResult Exporter::run(Project &project,
       return result;
     }
   }
-  if (avformat_write_header(ctx.fmt, nullptr) < 0) {
+  AVDictionary *muxOpts = nullptr;
+  // "loop" is a muxer option (default 1 = play once), not an encoder
+  // one. 0 = loop forever for animated WebP.
+  if (settings.format == ExportFormat::WebP)
+    av_dict_set(&muxOpts, "loop", "0", 0);
+  const int headerRet = avformat_write_header(ctx.fmt, &muxOpts);
+  av_dict_free(&muxOpts);
+  if (headerRet < 0) {
     result.errorMessage = "Failed to write container header.";
     closeEncoder(ctx);
     return result;
