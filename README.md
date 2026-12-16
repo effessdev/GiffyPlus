@@ -161,7 +161,5 @@ src/
 
 ## License
 
-GiffyPlus is licensed under the **GNU General Public License v3.0**.
-
-See the [LICENSE](LICENSE) file for the full text, or read it online at
+GiffyPlus is licensed under the **GNU General Public License v3.0**. See the [LICENSE](LICENSE) file for the full text, or read it online at
 <https://www.gnu.org/licenses/gpl-3.0.html>.
