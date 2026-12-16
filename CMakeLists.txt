@@ -99,6 +99,17 @@ target_link_libraries(GiffyPlus PRIVATE
 
 if(WIN32)
     target_link_libraries(GiffyPlus PRIVATE gdi32 shcore)
+
+    # Build as a GUI-subsystem app so Windows doesn't open a console window.
+    # Set -DVE_WINDOWS_CONSOLE=ON to keep the console for debugging.
+    option(VE_WINDOWS_CONSOLE "Keep a console window on Windows (debugging)" OFF)
+    if(NOT VE_WINDOWS_CONSOLE)
+        set_target_properties(GiffyPlus PROPERTIES WIN32_EXECUTABLE ON)
+        if(MSVC)
+            # Keep using a plain main() instead of WinMain().
+            target_link_options(GiffyPlus PRIVATE /ENTRY:mainCRTStartup)
+        endif()
+    endif()
 endif()
 
 if(MSVC)
