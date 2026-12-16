@@ -2,7 +2,7 @@
 
 A lightweight, keyboard-friendly video editor for Windows — trim, splice, transform, apply a signature black-sweep intro/outro, record your screen, and export to animated WebP, GIF, MP4, MOV, MKV or WebM.
 
-<img width="939" height="552" alt="Screenshot" src="https://github.com/user-attachments/assets/ae530b33-ede2-4916-8305-b3559116c3b4" />
+<img width="941" height="554" alt="Screenshot" src="https://github.com/user-attachments/assets/a9eb3886-be32-48f0-a868-673e36771ad8" />
 
 ## Features
 
@@ -153,6 +153,11 @@ src/
   ui/         UIManager, panels, dialogs, theme
   main.cpp
 ```
+
+## Tools used for preparing this README
+
+[README Img Border (GitHub)](https://github.com/effessdev/readme-img-border)
+[Border for GitHub READMEs (Live Website)](https://effessdev.github.io/readme-img-border/)
 
 ## License
 
