@@ -36,7 +36,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/_deps
-          key: ${{ runner.os }}-fetchcontent-${{ hashFiles('CMakeLists.txt') }}
+          key: ${{ runner.os }}-fetchcontent-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake') }}
           restore-keys: |
             ${{ runner.os }}-fetchcontent-
 
@@ -47,66 +47,41 @@ jobs:
 
       - name: Package Release
         run: |
+          set -x
           mkdir -p dist/GiffyPlus
           cp build/bin/GiffyPlus.exe dist/GiffyPlus/
 
-          # Bundle all required DLLs using iterative breadth-first resolution
-          # to avoid bash recursion limits and associative array compatibility issues
-          QUEUE_FILE=$(mktemp)
-          COPIED_FILE=$(mktemp)
+          # Recursively collect every /mingw64 DLL the exe depends on.
+          # awk exits 0 even with no matches, so leaf DLLs don't fail the step.
+          collect() {
+            ldd "$1" | awk '/\/mingw64\/bin\//{print $3}' | while read -r dll; do
+              [ -f "dist/GiffyPlus/$(basename "$dll")" ] && continue
+              cp "$dll" dist/GiffyPlus/
+              collect "$dll"
+            done
+          }
+          collect build/bin/GiffyPlus.exe || true
 
-          # Seed queue with direct dependencies
-          ldd build/bin/GiffyPlus.exe | grep -oP '/mingw64/bin/\S+\.dll' | sort -u > "$QUEUE_FILE"
-
-          # Add critical runtime DLLs that ldd may miss
-          echo "/mingw64/bin/libgcc_s_seh-1.dll" >> "$QUEUE_FILE"
-          echo "/mingw64/bin/libstdc++-6.dll" >> "$QUEUE_FILE"
-          echo "/mingw64/bin/libwinpthread-1.dll" >> "$QUEUE_FILE"
-
-          # Iteratively resolve dependencies (breadth-first)
-          while [ -s "$QUEUE_FILE" ]; do
-            NEXT_QUEUE=$(mktemp)
-            while IFS= read -r dll; do
-              base=$(basename "$dll")
-              # Skip if already copied
-              if grep -qxF "$base" "$COPIED_FILE" 2>/dev/null; then
-                continue
-              fi
-              # Copy if exists
-              if [ -f "$dll" ]; then
-                cp "$dll" dist/GiffyPlus/
-                echo "$base" >> "$COPIED_FILE"
-                # Queue sub-dependencies
-                ldd "$dll" 2>/dev/null | grep -oP '/mingw64/bin/\S+\.dll' >> "$NEXT_QUEUE"
-              fi
-            done < "$QUEUE_FILE"
-            rm -f "$QUEUE_FILE"
-            # Deduplicate next queue
-            if [ -s "$NEXT_QUEUE" ]; then
-              sort -u "$NEXT_QUEUE" > "$QUEUE_FILE"
-            else
-              break
-            fi
-            rm -f "$NEXT_QUEUE"
+          # Critical runtime DLLs that ldd may miss
+          for f in libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll; do
+            cp "/mingw64/bin/$f" dist/GiffyPlus/ 2>/dev/null || true
           done
-          rm -f "$QUEUE_FILE" "$COPIED_FILE"
 
-          # Copy all FFmpeg DLLs explicitly (may be loaded dynamically via dlopen)
-          cp /mingw64/bin/av*.dll dist/GiffyPlus/ 2>/dev/null || true
-          cp /mingw64/bin/sw*.dll dist/GiffyPlus/ 2>/dev/null || true
-          cp /mingw64/bin/postproc*.dll dist/GiffyPlus/ 2>/dev/null || true
+          # FFmpeg libs (in case any are loaded dynamically)
+          cp /mingw64/bin/av*.dll /mingw64/bin/sw*.dll dist/GiffyPlus/ 2>/dev/null || true
 
-          # Validate: check that exe can find all its DLLs from the dist folder
+          # Validate: resolve DLLs with ONLY the dist folder + system dirs on PATH,
+          # so this proves the package is self-contained.
           cd dist/GiffyPlus
-          MISSING=$(ldd GiffyPlus.exe 2>/dev/null | grep "not found" || true)
+          MISSING=$(env PATH="$PWD:/c/Windows/System32:/usr/bin" /usr/bin/ldd GiffyPlus.exe | grep "not found" || true)
           if [ -n "$MISSING" ]; then
             echo "::error::Missing DLLs in release package:"
             echo "$MISSING"
             exit 1
           fi
           echo "All DLL dependencies resolved successfully."
-
           cd ..
+
           ARCHIVE_NAME="GiffyPlus-${{ github.ref_name }}-windows-x64.zip"
           zip -r "$ARCHIVE_NAME" GiffyPlus
           echo "ARCHIVE_NAME=$ARCHIVE_NAME" >> "$GITHUB_ENV"
@@ -114,7 +89,7 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/${{ env.ARCHIVE_NAME }}
+          files: dist/GiffyPlus-${{ github.ref_name }}-windows-x64.zip
           generate_release_notes: true
           draft: false
           prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') }}
