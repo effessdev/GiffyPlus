@@ -151,6 +151,36 @@ void drawRulerAndStrip(Application &app) {
     float w = std::max(24.0, clip.timelineDurationSec() * pxPerSec);
 
     ImGui::PushID(i);
+
+    // Trim handles are hit-tested first so they can claim mouse-down
+    // on the clip's edges before the full-width clip button below
+    // gets a chance to treat the press as a reorder drag.
+    ImGui::SetCursorScreenPos({x, trackY});
+    ImGui::InvisibleButton("trimL", {kTrimHandleWidth, kTrackHeight});
+    if (ImGui::IsItemActivated())
+      app.pushUndoSnapshot();
+    if (ImGui::IsItemActive() &&
+        ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+      double deltaSec =
+          ImGui::GetIO().MouseDelta.x / pxPerSec * clip.speed();
+      clip.moveStart(deltaSec);
+    }
+    if (ImGui::IsItemHovered())
+      ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+
+    ImGui::SetCursorScreenPos({x + w - kTrimHandleWidth, trackY});
+    ImGui::InvisibleButton("trimR", {kTrimHandleWidth, kTrackHeight});
+    if (ImGui::IsItemActivated())
+      app.pushUndoSnapshot();
+    if (ImGui::IsItemActive() &&
+        ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+      double deltaSec =
+          ImGui::GetIO().MouseDelta.x / pxPerSec * clip.speed();
+      clip.moveEnd(deltaSec);
+    }
+    if (ImGui::IsItemHovered())
+      ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+
     ImGui::SetCursorScreenPos({x, trackY});
 
     bool selected = (ui.selectedClipIndex == i);
@@ -178,32 +208,6 @@ void drawRulerAndStrip(Application &app) {
       }
       ImGui::EndDragDropTarget();
     }
-
-    ImGui::SetCursorScreenPos({x, trackY});
-    ImGui::InvisibleButton("trimL", {kTrimHandleWidth, kTrackHeight});
-    if (ImGui::IsItemActivated())
-      app.pushUndoSnapshot();
-    if (ImGui::IsItemActive() &&
-        ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
-      double deltaSec =
-          ImGui::GetIO().MouseDelta.x / pxPerSec * clip.speed();
-      clip.moveStart(deltaSec);
-    }
-    if (ImGui::IsItemHovered())
-      ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
-
-    ImGui::SetCursorScreenPos({x + w - kTrimHandleWidth, trackY});
-    ImGui::InvisibleButton("trimR", {kTrimHandleWidth, kTrackHeight});
-    if (ImGui::IsItemActivated())
-      app.pushUndoSnapshot();
-    if (ImGui::IsItemActive() &&
-        ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
-      double deltaSec =
-          ImGui::GetIO().MouseDelta.x / pxPerSec * clip.speed();
-      clip.moveEnd(deltaSec);
-    }
-    if (ImGui::IsItemHovered())
-      ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
 
     dl->AddRectFilled({x, trackY},
                       {x + kTrimHandleWidth, trackY + kTrackHeight},
