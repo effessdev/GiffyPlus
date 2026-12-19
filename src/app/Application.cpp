@@ -50,7 +50,8 @@ bool Application::init() {
 
   window_ = SDL_CreateWindow("GiffyPlus", 1440, 900,
                              SDL_WINDOW_RESIZABLE |
-                                 SDL_WINDOW_HIGH_PIXEL_DENSITY);
+                                 SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                                 SDL_WINDOW_MAXIMIZED);
   if (!window_)
     return false;
 
