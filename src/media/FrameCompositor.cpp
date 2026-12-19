@@ -47,10 +47,10 @@ void blitTransformed(const DecodedFrame &src, const Transform &xf,
   }
 }
 
-// Crops `src` (dimensions srcW x srcH) down to `region` (normalized)
-// and nearest-neighbour scales the result back up to srcW x srcH in
-// place. This is what makes dragging the canvas crop box behave like
-// a crop-and- recompose rather than a letterbox.
+// Masks `buf` (dimensions w x h) down to `region` (normalized):
+// everything outside the region is replaced with near-black, and the
+// kept area is left at its original size and position - cropping
+// does not re-scale (zoom into) the kept pixels.
 void applyCanvasRegion(std::vector<uint8_t> &buf, int w, int h,
                        const NormRect &region) {
   NormRect r = region;
@@ -61,19 +61,19 @@ void applyCanvasRegion(std::vector<uint8_t> &buf, int w, int h,
   int ry0 = std::clamp(static_cast<int>(r.y * h), 0, h - 1);
   int rw = std::max(1, static_cast<int>(r.w * w));
   int rh = std::max(1, static_cast<int>(r.h * h));
+  int rx1 = std::min(w, rx0 + rw);
+  int ry1 = std::min(h, ry0 + rh);
 
-  std::vector<uint8_t> cropped(static_cast<size_t>(w) * h * 4);
   for (int y = 0; y < h; ++y) {
-    float v = static_cast<float>(y) / h;
-    int sy = std::clamp(ry0 + static_cast<int>(v * rh), 0, h - 1);
+    bool inRowBand = (y >= ry0 && y < ry1);
     for (int x = 0; x < w; ++x) {
-      float u = static_cast<float>(x) / w;
-      int sx = std::clamp(rx0 + static_cast<int>(u * rw), 0, w - 1);
-      std::memcpy(&cropped[(static_cast<size_t>(y) * w + x) * 4],
-                  &buf[(static_cast<size_t>(sy) * w + sx) * 4], 4);
+      if (inRowBand && x >= rx0 && x < rx1)
+        continue;
+      uint8_t *d = &buf[(static_cast<size_t>(y) * w + x) * 4];
+      d[0] = d[1] = d[2] = BlackSweepEffect::kNearBlack;
+      d[3] = 255;
     }
   }
-  buf.swap(cropped);
 }
 
 } // namespace
