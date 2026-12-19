@@ -12,6 +12,7 @@
 
 #include <SDL3/SDL_dialog.h>
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -232,9 +233,8 @@ void Application::advancePlayback(double dtSec) {
     return;
   double total = project_.timeline().totalDurationSec();
   ui_.playheadSec += dtSec;
-  if (ui_.playheadSec >= total) {
-    ui_.playheadSec = total;
-    ui_.isPlaying = false;
+  if (total > 0.0 && ui_.playheadSec >= total) {
+    ui_.playheadSec = std::fmod(ui_.playheadSec, total);
   }
 }
 
