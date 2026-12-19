@@ -157,8 +157,9 @@ void drawRulerAndStrip(Application &app) {
     ImVec4 col = selected ? ImVec4(0.28f, 0.44f, 0.78f, 1.0f)
                           : ImVec4(0.17f, 0.17f, 0.20f, 1.0f);
     ImGui::PushStyleColor(ImGuiCol_Button, col);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, col);
     ImGui::Button(clip.displayName().c_str(), {w, kTrackHeight});
-    ImGui::PopStyleColor();
+    ImGui::PopStyleColor(2);
     if (ImGui::IsItemClicked())
       ui.selectedClipIndex = i;
 
